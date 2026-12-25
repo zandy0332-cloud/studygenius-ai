@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>StudyGenius AI</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b0a1a;color:#eeecff;font:1rem/1.6 system-ui,sans-serif}
+main{max-width:60rem;margin:auto;padding:1.5rem 1rem}h1{font-size:2.4rem;line-height:1.15;margin:.5rem 0}
+.box{background:#17152e;border:1px solid #37315f;border-radius:16px;padding:1.25rem;margin:1rem 0;animation:in .4s}
+@keyframes in{from{opacity:0;transform:translateY(8px)}}@media(prefers-reduced-motion:reduce){.box{animation:none}}
+input,textarea,button{font:inherit;border-radius:10px;padding:.65rem .9rem;border:1px solid #6b639c;background:#100e24;color:inherit}
+input,textarea{width:100%;margin:.3rem 0}textarea{min-height:8rem}
+button{cursor:pointer;margin:.25rem .2rem .25rem 0}.go,[aria-pressed=true]{background:linear-gradient(90deg,#6d28d9,#1d4ed8);color:#fff}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit}.cols{display:flex;flex-wrap:wrap;gap:1rem}.cols>div{flex:1 1 16rem}
+#time{font-size:3rem;font-weight:800}[hidden]{display:none}
+</style></head><body><main>
+<b>StudyGenius AI</b>
+<section id="auth">
+<h1>Understand more. Stress less.</h1><p>Homework help, quizzes, flashcards, plans and summaries in one place.</p>
+<form class="box" id="form"><input id="email" type="email" placeholder="Email" aria-label="Email" required><input id="pw" type="password" placeholder="Password (8+ characters)" aria-label="Password" minlength="8" required>
+<button class="go" value="signup">Create free account</button><button value="login">Log in</button></form>
+</section>
+<section id="app" hidden>
+<p><span id="who"></span> <button id="out">Log out</button></p>
+<nav id="tools" aria-label="Study tools"></nav>
+<div class="box"><textarea id="text" aria-label="Your question or notes"></textarea><label>Optional PDF notes (5 MB max)<input id="file" type="file" accept="application/pdf"></label>
+<button class="go" id="run">Generate</button><pre id="result" aria-live="polite"></pre><small>AI can make mistakes. Check important answers.</small></div>
+<div class="box"><b>Focus timer</b><div id="time">25:00</div><span id="mode">Study session</span><br><button id="start">Start</button><button id="skip">Switch study/break</button></div>
+<details class="box"><summary>Recent results</summary><div id="history"></div></details>
+</section>
+<div class="cols"><div class="box"><h2>Free: $0</h2>All tools, 5 AI requests a day, focus timer.</div><div class="box"><h2>Premium</h2>Planned at $6 a month with higher limits. Not on sale yet.</div></div>
+<p id="msg" role="alert"></p>
+</main><script>
+const $=i=>document.getElementById(i);let tool;
+const TOOLS={homework:['Homework','Type your question'],math:['Math','Type your math problem'],quiz:['Quiz','A topic, or paste notes'],flashcards:['Flashcards','Paste notes or add a PDF'],planner:['Planner','Subjects, exam dates, hours free per day'],summary:['PDF summary','Add a PDF below, or paste notes']};
+async function call(path,data){
+const r=await fetch('/api/'+path,data&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+const d=await r.json();if(!r.ok)throw Error(d.error);return d}
+function pick(k){tool=k;$('text').placeholder=TOOLS[k][1];for(const b of $('tools').children)b.setAttribute('aria-pressed',b.dataset.k===k)}
+for(const k in TOOLS){const b=document.createElement('button');b.textContent=TOOLS[k][0];b.dataset.k=k;b.onclick=()=>pick(k);$('tools').append(b)}
+pick('homework');
+async function load(){
+const d=await call('me');$('auth').hidden=true;$('app').hidden=false;$('who').textContent=d.email+' · '+d.left+' free requests left today';
+$('history').replaceChildren(...d.history.map(h=>{const p=document.createElement('pre');p.textContent=TOOLS[h.tool][0]+' ('+h.at+')\n'+h.result;return p}))}
+const fail=e=>$('msg').textContent=e.message;
+$('form').onsubmit=async e=>{e.preventDefault();$('msg').textContent='';try{await call(e.submitter.value,{email:$('email').value,password:$('pw').value});$('pw').value='';await load()}catch(x){fail(x)}};
+$('out').onclick=async()=>{try{await call('logout',{});location.reload()}catch(x){fail(x)}};
+$('run').onclick=async()=>{
+$('msg').textContent='';$('run').disabled=true;$('result').textContent='Thinking…';
+try{const f=$('file').files[0];if(f&&f.size>5e6)throw Error('PDF must be 5 MB or less');
+const pdf=f&&await new Promise((ok,no)=>{const r=new FileReader();r.onload=()=>ok(r.result.split(',')[1]);r.onerror=no;r.readAsDataURL(f)});
+const d=await call('ai',{tool,text:$('text').value,pdf});$('result').textContent=d.result;await load()}
+catch(x){$('result').textContent='';$('msg').textContent=x.message;$('msg').scrollIntoView()}
+$('run').disabled=false};
+let study=true,left=1500,end,t;
+const draw=()=>$('time').textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');
+function halt(){clearInterval(t);t=0;$('start').textContent='Start'}
+function swap(){halt();study=!study;left=study?1500:300;$('mode').textContent=study?'Study session':'Break';draw()}
+$('skip').onclick=swap;
+$('start').onclick=()=>{if(t)return halt();end=Date.now()+left*1000;$('start').textContent='Pause';
+t=setInterval(()=>{left=Math.max(0,Math.round((end-Date.now())/1000));draw();if(!left)swap()},250)};
+load().catch(()=>{});
+</script></body></html>
