@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: studygenius-ai
+    runtime: node
+    plan: starter
+    buildCommand: echo "nothing to build"
+    startCommand: node server.js
+    envVars:
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: NODE_ENV
+        value: production
+      - key: DB_PATH
+        value: /var/data/data.db
+      - key: MAX_DAILY
+        value: "100"
+    disk:
+      name: data
+      mountPath: /var/data
+      sizeGB: 1
